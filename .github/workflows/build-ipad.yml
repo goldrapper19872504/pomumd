@@ -1,0 +1,51 @@
+name: Build PomumD Lite for iPad
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-ipad.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: |
+          if [ -d /Applications/Xcode_26.2.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.2.app/Contents/Developer
+          fi
+          xcodebuild -version
+      - name: Remove accidental MLX links from Lite target only
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("pomumd.xcodeproj/project.pbxproj")
+          s = p.read_text()
+          ids = {"40CD5CB92F3DDF96001A9503", "40CD5CB82F3DDF96001A9503", "40CD5CB72F3DDF96001A9503", "403136B42F3CCBAA00BEE73A", "403136B62F3CCBAA00BEE73A", "403136B72F3CCBAA00BEE73A"}
+          s = "\n".join(line for line in s.split("\n") if not (line.strip().split(" ")[0] in ids and line.rstrip().endswith(",")))
+          p.write_text(s)
+          PY
+      - name: Build unsigned iPad app
+        run: |
+          set -o pipefail
+          xcodebuild -project pomumd.xcodeproj -scheme pomumd-lite -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/pomumd-build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tee "$RUNNER_TEMP/build.log"
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R "$RUNNER_TEMP/pomumd-build/Build/Products/Release-iphoneos/pomumd-lite.app" Payload/
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Payload/pomumd-lite.app/Info.plist
+          zip -qr PomumD-Lite-iPad.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PomumD-Lite-iPad
+          path: PomumD-Lite-iPad.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
