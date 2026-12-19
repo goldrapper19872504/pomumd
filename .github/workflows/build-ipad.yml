@@ -14,10 +14,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Select Xcode
         run: |
-          if [ -d /Applications/Xcode_26.2.app ]; then
-            sudo xcode-select -s /Applications/Xcode_26.2.app/Contents/Developer
+          if [ -d /Applications/Xcode_26.5.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.5.app/Contents/Developer
+          elif [ -d /Applications/Xcode_26.4.1.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.4.1.app/Contents/Developer
           fi
           xcodebuild -version
+          swift --version
       - name: Remove accidental MLX links from Lite target only
         run: |
           python3 - <<'PY'
@@ -31,7 +34,7 @@ jobs:
       - name: Build unsigned iPad app
         run: |
           set -o pipefail
-          xcodebuild -project pomumd.xcodeproj -scheme pomumd-lite -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/pomumd-build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tee "$RUNNER_TEMP/build.log"
+          xcodebuild -project pomumd.xcodeproj -scheme pomumd-lite -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/pomumd-build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee "$RUNNER_TEMP/build.log"
       - name: Package IPA
         run: |
           mkdir -p Payload
